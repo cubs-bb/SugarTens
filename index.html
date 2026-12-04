@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#fbeaf0">
   <title>Sugar Tens</title>
+  <meta name="description" content="A cozy number-matching puzzle. Match equal numbers or make ten, learn with Bunny, and beat your best score.">
   <style>
     /*
     Embedded Fredoka numeral subset
@@ -268,6 +269,16 @@
       *, *::before, *::after { animation: none !important; transition: none !important; }
       .spark, .confetti, .trace-runner, .trace-gate, .match-halo, .match-glint { display: none; }
     }
+    .tutorial { margin: 12px 0; padding: 14px; border: 1px solid #eccddb; border-radius: 16px; background: #fff8ef; color: #69445d; }
+    .tutorial[hidden] { display: none; }
+    .tutorial p { margin: 7px 0 12px; line-height: 1.5; }
+    .tutorial button, #tutorial-replay { padding: 8px 12px; border: 1px solid #eccddb; border-radius: 9px; background: #fffaf6; color: #79435e; cursor: pointer; }
+    .tutorial button:focus-visible { outline: 2px solid #79435e; outline-offset: 3px; }
+    #tutorial-next { background: #79435e; color: white; }
+    #tutorial-next:disabled { opacity: .45; cursor: default; }
+    .source-footer { display: flex; justify-content: flex-end; padding: 12px 4px 0; font-size: .8rem; }
+    .source-footer a { color: #79435e; text-underline-offset: 3px; padding: 8px; }
+    .source-footer a:focus-visible { outline: 2px solid #79435e; outline-offset: 2px; border-radius: 6px; }
   </style>
 </head>
 <body>
@@ -293,10 +304,11 @@
             <div class="rules-panel">
               <ul>
                 <li>Tap two equal numbers or two that add up to 10.</li>
-                <li>Connect along a row, column, or diagonal, or wrap from the last number in one row to the first in the next. Only empty cells can lie between the pair.</li>
+                <li>Connect along a row, column, or diagonal, or wrap from the last number in one row to the first in the next. Only empty cells can lie between the pair. Diagonals must move the same number of rows and columns; paths cannot bend.</li>
                 <li>When no matches remain, tap <strong>Add</strong> to copy the remaining numbers to the bottom in order. Adds are limited.</li>
                 <li>Aim for a high score. The round ends when you clear the board or run out of matches and adds. Some Challenge boards cannot be cleared.</li>
               </ul>
+              <button type="button" id="tutorial-replay">Play tutorial</button>
               <dl aria-label="Scoring">
                 <dt>Adjacent match</dt><dd>+1</dd>
                 <dt>Match across gaps</dt><dd>+4</dd>
@@ -307,6 +319,12 @@
           </details>
         </div>
       </div>
+      <section class="tutorial" id="tutorial" aria-label="Bunny’s tutorial" hidden>
+        <strong id="tutorial-title"></strong>
+        <p id="tutorial-text" role="status" aria-live="polite"></p>
+        <button type="button" id="tutorial-next" disabled>Next</button>
+        <button type="button" id="tutorial-skip">Skip tutorial</button>
+      </section>
       <div class="arena" id="arena">
         <div id="board" role="group" aria-label="Board"></div>
         <div id="effects" aria-hidden="true"></div>
@@ -321,13 +339,14 @@
         </div>
       </div>
     </section>
+    <footer class="source-footer"><a href="https://github.com/ShadyPaw/SugarTens" target="_blank" rel="noopener noreferrer">view source code</a></footer>
   </main>
 
   <script id="rules">
     const width = 8;
     const difficulties = {
-      easy: { tiles: 25, copies: 4 },
-      normal: { tiles: 39, copies: 3 },
+      easy: { tiles: 24, copies: 4 },
+      normal: { tiles: 40, copies: 3 },
       hard: { tiles: 56, copies: 2 },
     };
     const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -459,8 +478,6 @@
         board[index] = value;
         board[partner] = random() < .5 ? value : 10 - value;
       });
-      // The lone final tile has a partner once its copy is added.
-      board.push(randomItem(digits, random));
       return board;
     }
 
@@ -561,6 +578,85 @@
     const storageKey = 'sugar-tens.best-scores.v1';
     const bestScores = loadBestScores();
 
+    const tutorialPanel = document.getElementById('tutorial');
+    const tutorialText = document.getElementById('tutorial-text');
+    const tutorialNext = document.getElementById('tutorial-next');
+    const tutorialKey = 'sugar-tens.tutorial.v1';
+    let tutorialStep = -1;
+    let tutorialDone = false;
+    let savedRound = null;
+    const lessons = [
+      { board: [3, 3], text: 'Hi, I’m Bunny! Tap the two glowing 3s. Equal numbers make a match.' },
+      { board: [4, 6], text: 'Sweet! Now tap 4 and 6. Numbers that add up to 10 also match.' },
+      { board: [2, null, null, 8], text: 'Match 2 and 8 across the empty spaces. Numbers block a path; empty spaces don’t.' },
+      { board: [4, null, null, null, null, null, null, null, null, 6], text: 'Try this diagonal! Matches can run along a row, column, or diagonal.' },
+      { board: [4, null, null, null, null, null, null, 2, 3, null, 6], rejectPair: [0, 10], text: 'Try the glowing 4 and 6. They add to 10, but moving one row down and two columns across is NOT a diagonal—even with empty spaces between them.' },
+      { board: [null, null, null, null, null, null, null, 7, 3], text: 'One more trick: the last number in a row can connect to the first in the next. Tap 7 and 3.' },
+      { board: [1, 2, 3, 4, 1, 2, 3, 4], text: 'No matches left? Tap Add. It copies the remaining numbers to the bottom in order. Adds are limited!' },
+    ];
+    function showLesson() {
+      clearEffects();
+      tutorialDone = false;
+      history.length = 0;
+      score = 0;
+      copies = 1;
+      tutorialPanel.hidden = false;
+      document.getElementById('tutorial-title').textContent = `🐰 Bunny’s tutorial · ${tutorialStep + 1} / ${lessons.length}`;
+      tutorialText.textContent = lessons[tutorialStep].text;
+      tutorialNext.disabled = true;
+      tutorialNext.textContent = tutorialStep === lessons.length - 1 ? 'Start Easy game' : 'Next';
+      replaceBoard(lessons[tutorialStep].board.slice());
+      hinted = lessons[tutorialStep].rejectPair || (analysis.firstPair ? [analysis.firstPair.first, analysis.firstPair.second] : []);
+      paintMarks();
+      announce('Practice round · no scores saved');
+    }
+    function finishLesson() {
+      tutorialDone = true;
+      tutorialNext.disabled = false;
+      tutorialText.textContent = lessons[tutorialStep].rejectPair
+        ? 'Exactly: that pair cannot match. A diagonal must move the SAME number of rows and columns, with only empty cells between. Paths cannot bend. Row wrapping is a separate rule—we’ll try it next.'
+        : tutorialStep === lessons.length - 1
+        ? 'You’ve got it! Hint shows a pair, and Undo takes back a move. Ready for your first Easy game?'
+        : 'Lovely match! Tap Next to try another trick.';
+      refreshControls();
+      tutorialNext.focus();
+    }
+    function startTutorial() {
+      if (tutorialStep >= 0) return;
+      savedRound = { board: board.slice(), copies, score, history: history.slice() };
+      document.querySelector('.rules-help').open = false;
+      tutorialStep = 0;
+      for (const button of difficultyButtons) button.disabled = true;
+      newButton.disabled = true;
+      showLesson();
+      document.getElementById('tutorial-skip').focus();
+    }
+    function leaveTutorial(startEasy) {
+      tutorialStep = -1;
+      tutorialPanel.hidden = true;
+      clearEffects();
+      for (const button of difficultyButtons) button.disabled = false;
+      newButton.disabled = false;
+      try { localStorage.setItem(tutorialKey, 'done'); } catch {}
+      if (startEasy) { difficulty = 'easy'; newGame(); }
+      else {
+        copies = savedRound.copies;
+        score = savedRound.score;
+        history.splice(0, history.length, ...savedRound.history);
+        replaceBoard(savedRound.board);
+        announceBoard('Tutorial skipped. You can replay it in How to Play.');
+      }
+      savedRound = null;
+      newButton.focus();
+    }
+    document.getElementById('tutorial-replay').addEventListener('click', startTutorial);
+    document.getElementById('tutorial-skip').addEventListener('click', () => leaveTutorial(false));
+    tutorialNext.addEventListener('click', () => {
+      if (!tutorialDone) return;
+      if (tutorialStep === lessons.length - 1) leaveTutorial(true);
+      else { tutorialStep++; showLesson(); }
+    });
+
     let board;
     let analysis;
     let difficulty = 'normal';
@@ -628,6 +724,11 @@
       addButton.disabled = won || copies === 0 || Boolean(analysis.firstPair);
       hintButton.disabled = !analysis.firstPair;
       undoButton.disabled = history.length === 0;
+      if (tutorialStep >= 0) {
+        hintButton.disabled = true;
+        undoButton.disabled = true;
+        addButton.disabled = tutorialStep !== lessons.length - 1 || tutorialDone;
+      }
       cabinet.classList.toggle('finished', finished);
     }
 
@@ -1015,12 +1116,13 @@
       for (const animation of layoutAnimations) animation.cancel();
       history.push({ board, copies, score });
       score += points;
-      recordBestScore();
+      if (tutorialStep < 0) recordBestScore();
       replaceBoard(next.board);
       announceBoard(`Matched ${values[0]} and ${values[1]} for ${points} ${points === 1 ? 'point' : 'points'}.`);
       const reveal = showMatch(snapshot, pair, origin !== pair.first, points);
       playMatchSound(motion.matches ? 0 : reveal);
 
+      if (tutorialStep >= 0) finishLesson();
       if (motion.matches) return;
       const settle = { duration: 210, delay: reveal + 32, fill: 'backwards', easing: 'cubic-bezier(.24,.7,.25,1)' };
       const offsets = oldTops.map((top, index) => top - rows[index].getBoundingClientRect().top);
@@ -1047,6 +1149,12 @@
     }
 
     function chooseTile(index) {
+      if (tutorialStep >= 0 && (tutorialDone || tutorialStep === lessons.length - 1)) return;
+      const lesson = tutorialStep >= 0 ? lessons[tutorialStep] : null;
+      if (lesson?.rejectPair && !lesson.rejectPair.includes(index)) {
+        announce('Try the glowing 4 and 6.');
+        return;
+      }
       const first = selected;
       cancelError();
       hinted = [];
@@ -1063,6 +1171,14 @@
         return;
       }
 
+      if (lesson?.rejectPair) {
+        selected = null;
+        rejected = [first, index];
+        paintMarks();
+        announce('Not aligned: one row down, two columns across.', 'error');
+        finishLesson();
+        return;
+      }
       selected = index;
       rejected = [first, index];
       paintMarks();
@@ -1120,6 +1236,7 @@
       copies--;
       replaceBoard(appendRemaining(board), { addedFrom, focusIfDisabled });
       announceBoard('Numbers added.');
+      if (tutorialStep >= 0) finishLesson();
     });
 
     hintButton.addEventListener('click', () => {
@@ -1169,6 +1286,7 @@
     window.addEventListener('resize', clearEffects);
     newButton.addEventListener('click', newGame);
     newGame();
+    try { if (!localStorage.getItem(tutorialKey)) startTutorial(); } catch { startTutorial(); }
   </script>
 </body>
 </html>
