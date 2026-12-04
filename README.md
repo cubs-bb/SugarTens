@@ -1,20 +1,16 @@
 # Sugar Tens
 
-A cozy, bunny-themed number puzzle built with plain HTML, CSS, and JavaScript.
-Match equal numbers or pairs that add up to ten, clear rows, and beat your best score.
+Sugar Tens is a cozy number-matching puzzle with soft pink tiles, a friendly bunny,
+and satisfying little moments of discovery. Find equal numbers or pairs that add
+up to ten, connect them across clear paths, and watch the board open up one match
+at a time.
 
-[Source on GitHub](https://github.com/ShadyPaw/SugarTens)
+Start with Bunny’s hands-on tutorial, settle into Easy mode, or try Standard and
+Challenge for a trickier puzzle. With hints, undo, and personal best scores, there’s
+room to learn the rules and find your own way through each board. Play directly
+in your browser on desktop or mobile—no download needed.
 
-## Play locally
-
-Open `index.html` in a modern browser. No install, build step, or server is required.
-For a local server, run this from the repository folder:
-
-```sh
-python3 -m http.server 8000
-```
-
-Then visit <http://localhost:8000>.
+**[Play Sugar Tens](https://sugartens.chubbybunny.site/)**
 
 ## How to play
 
@@ -56,28 +52,7 @@ Tab to controls and board tiles; use arrow keys to move between tiles and
 Enter or Space to activate a focused button. The game includes status
 announcements, visible focus states, and reduced-motion support.
 
-## Data and network behavior
-
-Best scores per difficulty and tutorial completion are stored in this browser’s
-local storage. The current game is not saved across reloads. There are no
-analytics, ads, accounts, remote score submissions, or external runtime libraries.
-The numeral font is embedded and sound is generated locally. The source link
-opens GitHub in a new tab.
-
-## Project structure
-
-- `index.html` — game, styles, rules, tutorial, embedded font, and sound.
-- `CHANGES.md` — changes from the original source snapshot.
-- `THIRD_PARTY_NOTICES.md` — embedded font attribution.
-- `licenses/Fredoka-OFL-1.1.txt` — retained font license.
-
-## Hosting
-
-Serve this folder with any static host. For GitHub Pages, select the branch
-containing these files and the repository root in **Settings → Pages**.
-No build output or custom domain configuration is required.
-
-## Source and licensing
+## Licensing
 
 Based on [ShadyPaw/SugarTens](https://github.com/ShadyPaw/SugarTens), revision
 `3718f0d720a904cde3ade6b8a6a86cd9ce938f76`. See [CHANGES.md](CHANGES.md).
